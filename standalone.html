@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>视频剪辑 · 期末复习</title>
+  <title>复习</title>
   <style>
 /* ==========================================================================
    暖光研习社 · Warm Editorial Atelier
@@ -1257,7 +1257,7 @@ kbd {
           </svg>
         </div>
         <div>
-          <div class="brand-title" id="brand-title">视频剪辑 · 期末复习</div>
+          <div class="brand-title" id="brand-title">复习</div>
           <div class="brand-sub" id="brand-sub">共 86 题</div>
         </div>
       </div>
@@ -1878,9 +1878,9 @@ window.WarmSound = (() => {
   }
 
   function syncHeaderMeta() {
-    document.getElementById('brand-title').textContent = currentBank.title;
+    document.getElementById('brand-title').textContent = '复习';
     document.getElementById('brand-sub').textContent = `共 ${currentBank.questions.length} 题`;
-    document.title = currentBank.title;
+    document.title = '复习';
 
     const wrongBadge = document.getElementById('wrong-badge');
     if (wrongBadge) {
