@@ -1465,8 +1465,8 @@ kbd {
 
         <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--border-subtle);margin-top:8px;">
           <div>
-            <div style="font-size:0.9rem;font-weight:600;">单选/判断答对后自动进入下一题</div>
-            <div style="font-size:0.78rem;color:var(--ink-muted);">关闭后答对也会停留在当前题，方便慢慢阅读解析</div>
+            <div style="font-size:0.9rem;font-weight:600;">答对后自动进入下一题</div>
+            <div style="font-size:0.78rem;color:var(--ink-muted);">做对后平滑切至下一题，做错则自动停留并展开解析</div>
           </div>
           <input type="checkbox" id="pref-auto-next" style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer;" />
         </div>
@@ -1755,7 +1755,8 @@ window.WarmSound = (() => {
     theme: 'light', // light | dark
     sound: true,
     tts: false,
-    autoNext: false, // 默认停留方便看解析，可在概览中开启
+    autoNext: true, // 默认答对自动下一题，答错停留看解析
+    vAutoNextDefault: true,
     banks: {} // { [bankId]: { records: {}, wrongIds: [], starIds: [], drafts: {}, rubrics: {}, examHistory: [] } }
   });
 
@@ -1795,7 +1796,12 @@ window.WarmSound = (() => {
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (!raw) return defaultStore();
-      return { ...defaultStore(), ...JSON.parse(raw) };
+      const parsed = { ...defaultStore(), ...JSON.parse(raw) };
+      if (!parsed.vAutoNextDefault) {
+        parsed.autoNext = true;
+        parsed.vAutoNextDefault = true;
+      }
+      return parsed;
     } catch {
       return defaultStore();
     }
@@ -2265,9 +2271,9 @@ window.WarmSound = (() => {
       if (streak === 5 || streak === 10 || streak === 20) {
         toast(`很稳！已连续答对 ${streak} 题`);
       }
-      if (store.autoNext && q.type !== '多选题' && idx < deck.length - 1) {
+      if (store.autoNext && idx < deck.length - 1) {
         clearTimeout(autoNextTimer);
-        autoNextTimer = setTimeout(() => goNext(), 620);
+        autoNextTimer = setTimeout(() => goNext(), 550);
       }
     } else {
       window.WarmSound.wrong();
@@ -2815,6 +2821,10 @@ window.WarmSound = (() => {
       window.WarmSound.correct(1);
       toast('已标记为掌握');
       renderQuestion(false);
+      if (store.autoNext && idx < deck.length - 1) {
+        clearTimeout(autoNextTimer);
+        autoNextTimer = setTimeout(() => goNext(), 550);
+      }
     });
 
     document.getElementById('btn-mark-review').addEventListener('click', () => {
