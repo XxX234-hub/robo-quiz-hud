@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROBO-HUD // 服务机器人五级智能刷题驾驶舱</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 双层动态画布：背景激光雷达星场 + 前景能量粒子爆发 -->
+  <canvas id="bg-canvas"></canvas>
+  <div class="hud-overlay"></div>
+  <div class="overdrive-vignette"></div>
+  <div class="alert-vignette" id="alert-vignette"></div>
+  <canvas id="fx-canvas"></canvas>
+
+  <div class="app-shell">
+    <!-- 顶部 HUD 指挥栏 -->
+    <header class="hud-header">
+      <div class="brand-area">
+        <div class="radar-emblem"><div class="core-dot"></div></div>
+        <div class="brand-text">
+          <h1>ROBO-HUD 训练驾驶舱 <span class="brand-badge">五级 · 300题</span></h1>
+          <div class="brand-sub">SERVICE ROBOTICS EXAM TACTICAL TRAINER // OFFLINE READY</div>
+        </div>
+      </div>
+
+      <nav class="mode-nav" aria-label="主功能导航">
+        <button class="nav-btn active" data-tab="train">⚡ 智能训练仓</button>
+        <button class="nav-btn" data-tab="exam">⏱ 模拟考场</button>
+        <button class="nav-btn" data-tab="wrong">🎯 错题攻坚 <span class="pill-count" id="nav-wrong-count">0</span></button>
+        <button class="nav-btn" data-tab="study">📖 背题速览</button>
+        <button class="nav-btn" data-tab="analytics">📡 战情雷达</button>
+        <button class="nav-btn" data-tab="bank">💾 题库中心</button>
+      </nav>
+
+      <div class="hud-controls">
+        <button class="icon-toggle" id="btn-tts" title="开启/关闭语音读题">🗣 读题</button>
+        <button class="icon-toggle on" id="btn-mute" title="开关科幻合成音效">🔊 音效</button>
+        <button class="icon-toggle" id="btn-low-motion" title="切换满血动效 / 护眼低动效">⚡ 满血特效</button>
+      </div>
+    </header>
+
+    <!-- 主体双栏工作区 -->
+    <div class="workspace-grid">
+      <!-- 左侧边栏：驾驶员遥测 & 专项筛选 -->
+      <aside class="sidebar">
+        <section class="hud-panel">
+          <div class="panel-title">
+            <span><span class="dot"></span>PILOT TELEMETRY // 驾驶员遥测</span>
+          </div>
+          <div class="pilot-rank">
+            <span class="rank-name" id="rank-name">见习装调员</span>
+            <span class="rank-lv" id="rank-lv">LV.1</span>
+          </div>
+          <div class="xp-bar-wrap">
+            <div class="xp-bar-fill" id="xp-bar-fill"></div>
+          </div>
+          <div class="xp-meta">
+            <span id="xp-current">0 XP</span>
+            <span id="xp-next">距下一级 150 XP</span>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="stat-val" id="stat-done">0/300</div>
+              <div class="stat-label">已刷进度</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val green" id="stat-acc">0%</div>
+              <div class="stat-label">掌握正确率</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val red" id="stat-wrong">0</div>
+              <div class="stat-label">错题待攻克</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val amber" id="stat-star">0</div>
+              <div class="stat-label">星标收藏</div>
+            </div>
+          </div>
+
+          <div class="combo-widget" id="combo-widget">
+            <div>
+              <div style="font-size:0.74rem;color:var(--text-dim);">当前连击 COMBO</div>
+              <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;" id="combo-max">最高 0x</div>
+            </div>
+            <div class="combo-num" id="combo-num">0x</div>
+          </div>
+        </section>
+
+        <section class="hud-panel">
+          <div class="panel-title">
+            <span><span class="dot"></span>SECTOR FILTER // 专项筛选</span>
+          </div>
+
+          <div class="filter-group">
+            <label for="filter-sector">考评点大类</label>
+            <select id="filter-sector" class="hud-select">
+              <option value="ALL">全部考评模块 (300题)</option>
+              <option value="A-A">A-A 职业道德</option>
+              <option value="A-B">A-B 基础知识（机械/电子/法规）</option>
+              <option value="B-A">B-A 装调与仪器工具</option>
+              <option value="B-B">B-B 导航定位与系统架构</option>
+              <option value="B-C">B-C 管理平台与参数配置</option>
+              <option value="B-D">B-D 足式/ROS/视觉调试测试</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>题型</label>
+            <div class="chip-row">
+              <button class="chip active" data-filter-type="ALL">全部</button>
+              <button class="chip" data-filter-type="单选题">单选题</button>
+              <button class="chip" data-filter-type="判断题">判断题</button>
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <label>难易程度</label>
+            <div class="chip-row">
+              <button class="chip active" data-filter-diff="ALL">全部</button>
+              <button class="chip" data-filter-diff="1">Lv.1</button>
+              <button class="chip" data-filter-diff="2">Lv.2</button>
+              <button class="chip" data-filter-diff="3">Lv.3</button>
+              <button class="chip" data-filter-diff="4">Lv.4</button>
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <label>题目状态</label>
+            <div class="chip-row">
+              <button class="chip active" data-filter-status="ALL">全部</button>
+              <button class="chip" data-filter-status="UNSEEN">未做</button>
+              <button class="chip" data-filter-status="WRONG">错题</button>
+              <button class="chip" data-filter-status="STAR">收藏</button>
+            </div>
+          </div>
+
+          <div class="btn-group" style="margin-top:12px;">
+            <button class="cyber-btn ghost" id="btn-mode-seq" style="flex:1;justify-content:center;padding:8px;">顺序刷题</button>
+            <button class="cyber-btn" id="btn-mode-random" style="flex:1;justify-content:center;padding:8px;">🎲 随机突击</button>
+          </div>
+
+          <div style="margin-top:8px;border-top:1px solid rgba(0,240,255,0.12);padding-top:6px;">
+            <div class="toggle-row">
+              <span>答对自动切下一题</span>
+              <label class="switch">
+                <input type="checkbox" id="toggle-auto-next" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <span>错题答对自动移出</span>
+              <label class="switch">
+                <input type="checkbox" id="toggle-auto-clear-wrong" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- 右侧主舞台 -->
+      <main class="main-stage">
+        <!-- 视图 1：智能训练仓 / 错题攻坚 / 模拟考作答 -->
+        <section class="view-section active" id="view-train">
+          <div class="session-bar">
+            <div class="session-info">
+              <span class="session-tag" id="session-mode-tag">顺序训练 · SEQUENTIAL</span>
+              <span style="font-family:var(--font-mono);font-size:0.88rem;color:var(--text-main);" id="session-counter">1 / 300</span>
+            </div>
+            <div class="session-progress-track">
+              <div class="session-progress-fill" id="session-progress-fill"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="jump-box" id="jump-box" title="输入题号快速直达">
+                <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted);">#</span>
+                <input type="number" id="jump-input" min="1" max="300" placeholder="题号" />
+                <button type="button" id="btn-jump-go">跳转</button>
+              </div>
+              <div class="timer-badge" id="exam-timer">⏱ 45:00</div>
+              <button class="cyber-btn success" id="btn-submit-exam" style="display:none;padding:7px 14px;">✔ 交卷评分</button>
+            </div>
+          </div>
+
+          <!-- 空队列提示 -->
+          <div class="hud-panel" id="empty-deck-box" style="display:none;margin-top:14px;text-align:center;padding:46px 20px;">
+            <div style="font-size:2rem;margin-bottom:10px;">🛰️</div>
+            <h3 style="margin-bottom:8px;">当前筛选条件下暂无题目</h3>
+            <p style="color:var(--text-dim);font-size:0.88rem;margin-bottom:18px;">可能是错题已全部清零，或者组合筛选条件过严。</p>
+            <button class="cyber-btn primary" id="btn-reset-filters">重置筛选并继续训练</button>
+          </div>
+
+          <!-- 3D 透视答题主卡片 -->
+          <div class="card-perspective" id="card-perspective">
+            <article class="quiz-card" id="quiz-card">
+              <div class="card-glare"></div>
+              <div class="scan-beam"></div>
+
+              <div class="q-meta">
+                <div class="q-badges">
+                  <span class="q-id" id="q-id-label">NO.001</span>
+                  <span class="badge type-single" id="q-type-badge">单选题</span>
+                  <span class="badge code" id="q-code-badge">A-A-A-001</span>
+                  <span class="badge diff" id="q-diff-badge">难度 ★★☆☆</span>
+                  <span class="badge wrong-cnt" id="q-wrong-badge" style="display:none;">历史错 1 次</span>
+                </div>
+                <div class="q-tools">
+                  <button class="tool-btn" id="btn-remove-wrong" style="display:none;">✔ 移出错题本</button>
+                  <button class="tool-btn" id="btn-star-q">☆ 收藏</button>
+                </div>
+              </div>
+
+              <div class="q-stem" id="q-stem">正在初始化神经题库...</div>
+
+              <div class="options-list" id="options-list"></div>
+
+              <div class="answer-banner" id="answer-banner"></div>
+              <div class="smart-tip-box" id="smart-tip-box"></div>
+
+              <div class="card-footer">
+                <div class="btn-group">
+                  <button class="cyber-btn ghost" id="btn-prev">← 上一题</button>
+                  <button class="cyber-btn primary" id="btn-next">下一题 →</button>
+                </div>
+                <div class="kbd-hint">
+                  <span><kbd>1-4</kbd>/<kbd>A-D</kbd> 作答</span>
+                  <span><kbd>←</kbd><kbd>→</kbd> 切题</span>
+                  <span><kbd>Space</kbd> 下一题</span>
+                  <span><kbd>S</kbd> 收藏</span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- 模拟考实时答题卡导航矩阵 -->
+          <div class="hud-panel exam-nav-panel" id="exam-nav-panel">
+            <div class="panel-title">
+              <span><span class="dot"></span>EXAM NAVIGATOR // 模拟考答题卡（点击题号速跳）</span>
+              <span id="exam-answered-stat" style="color:var(--cyan);">已答 0 / 50</span>
+            </div>
+            <div class="exam-nav-grid" id="exam-nav-grid"></div>
+          </div>
+        </section>
+
+        <!-- 视图 2：限时模拟考场 -->
+        <section class="view-section" id="view-exam">
+          <div class="hud-panel" id="exam-setup-panel">
+            <div class="panel-title">
+              <span><span class="dot"></span>MOCK EXAM ARENA // 仿真模拟考场</span>
+              <span style="color:var(--amber);">按真实单选/判断比例智能抽卷</span>
+            </div>
+            <p style="color:var(--text-dim);font-size:0.9rem;line-height:1.6;">
+              模拟真实五级职业技能鉴定环境：作答期间不立即公布答案，交卷后自动生成六维考评点诊断报告，并支持一键复盘错题。
+            </p>
+            <div class="exam-setup-grid">
+              <div class="exam-option-card active" data-count="50" data-minutes="45" data-name="标准模拟卷 (50题 / 45分钟)">
+                <h4>⚡ 标准模拟卷</h4>
+                <p>随机抽取 50 题 · 限时 45 分钟<br/>最适合日常阶段性水平自测</p>
+              </div>
+              <div class="exam-option-card" data-count="100" data-minutes="90" data-name="全真压轴卷 (100题 / 90分钟)">
+                <h4>🏆 全真压轴卷</h4>
+                <p>随机抽取 100 题 · 限时 90 分钟<br/>还原完整考场节奏与耐力考验</p>
+              </div>
+              <div class="exam-option-card" data-count="30" data-minutes="20" data-name="极速突击卷 (30题 / 20分钟)">
+                <h4>🔥 极速突击卷</h4>
+                <p>随机抽取 30 题 · 限时 20 分钟<br/>碎片时间快速检验高频考点</p>
+              </div>
+            </div>
+            <button class="cyber-btn primary" id="btn-start-exam" style="padding:12px 28px;font-size:0.98rem;">
+              🚀 启动模拟考核
+            </button>
+          </div>
+
+          <div class="hud-panel" id="exam-report-panel" style="display:none;"></div>
+        </section>
+
+        <!-- 视图 3：背题速览仓 -->
+        <section class="view-section" id="view-study">
+          <div class="hud-panel">
+            <div class="panel-title">
+              <span><span class="dot"></span>FLASH MEMORY // 背题速览与全文检索</span>
+              <span id="study-count-label" style="color:var(--green);">共 300 题</span>
+            </div>
+            <div class="study-toolbar">
+              <input type="text" id="study-search" class="hud-input" placeholder="输入关键词、题号或考评点代码（如：激光雷达、ROS、273）..." style="flex:1;min-width:220px;" />
+              <select id="study-sector" class="hud-select" style="width:220px;">
+                <option value="ALL">全部考评模块</option>
+                <option value="A-A">A-A 职业道德</option>
+                <option value="A-B">A-B 基础知识</option>
+                <option value="B-A">B-A 装调与工具</option>
+                <option value="B-B">B-B 导航与系统</option>
+                <option value="B-C">B-C 平台与配置</option>
+                <option value="B-D">B-D 调试与测试</option>
+              </select>
+            </div>
+            <div class="study-list" id="study-list"></div>
+          </div>
+        </section>
+
+        <!-- 视图 4：HUD 战情雷达与 300 题全景矩阵 -->
+        <section class="view-section" id="view-analytics">
+          <div class="analytics-grid">
+            <div class="hud-panel">
+              <div class="panel-title"><span><span class="dot"></span>六维考评点掌握度雷达</span></div>
+              <div class="radar-box" id="radar-svg-wrap"></div>
+            </div>
+            <div class="hud-panel">
+              <div class="panel-title"><span><span class="dot"></span>模块攻克进度明细</span></div>
+              <div class="sector-bars" id="analytics-sector-bars"></div>
+              <div style="margin-top:20px;">
+                <div class="panel-title"><span><span class="dot"></span>最近模拟考战绩</span></div>
+                <div id="exam-history-list" style="display:flex;flex-direction:column;gap:8px;max-height:150px;overflow-y:auto;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-panel">
+            <div class="panel-title">
+              <span><span class="dot"></span>300 题全景矩阵热力图 // 点击任意编号直达该题</span>
+            </div>
+            <div class="matrix-legend">
+              <span><i class="legend-dot" style="background:rgba(255,255,255,0.12);border:1px solid rgba(0,240,255,0.3);"></i>未做</span>
+              <span><i class="legend-dot" style="background:rgba(0,255,157,0.5);"></i>已掌握</span>
+              <span><i class="legend-dot" style="background:rgba(255,59,92,0.55);"></i>答错待攻克</span>
+              <span><i class="legend-dot" style="background:var(--amber);border-radius:50%;"></i>已收藏</span>
+            </div>
+            <div class="matrix-grid" id="matrix-grid"></div>
+          </div>
+        </section>
+
+        <!-- 视图 5：题库与数据中心 -->
+        <section class="view-section" id="view-bank">
+          <div class="hud-panel">
+            <div class="panel-title">
+              <span><span class="dot"></span>DATA CORE // 题库导入与学习记录备份</span>
+              <span style="color:var(--cyan);">当前题库容量：<strong id="bank-total-count">300</strong> 题</span>
+            </div>
+            <p style="color:var(--text-dim);font-size:0.88rem;line-height:1.6;">
+              所有刷题进度、错题本、收藏与模拟考记录均实时保存在本机浏览器中。你可以随时导出备份，或直接拖入新的 <code>.csv</code> / <code>.json</code> 题库文件进行扩展（CSV 列顺序兼容原五级表格：序号、题型、考评点代码、难易程度、试题、选项A~E、答案）。
+            </p>
+
+            <div class="dropzone" id="import-dropzone">
+              <div style="font-size:1.8rem;margin-bottom:8px;">📂</div>
+              <div style="font-weight:600;margin-bottom:4px;">点击选择或拖拽导入 .CSV 题库 / .JSON 题库或进度备份</div>
+              <div style="font-size:0.78rem;color:var(--text-dim);">纯前端本地解析，数据绝不上传至任何服务器</div>
+              <input type="file" id="import-file-input" accept=".csv,.json" style="display:none;" />
+            </div>
+
+            <div class="btn-group">
+              <button class="cyber-btn primary" id="btn-export-progress">⬇ 导出学习进度备份 (JSON)</button>
+              <button class="cyber-btn" id="btn-export-wrong-csv">📊 导出错题本表格 (CSV)</button>
+              <button class="cyber-btn ghost" id="btn-restore-default-bank">↺ 恢复默认 300 题库</button>
+              <button class="cyber-btn danger" id="btn-clear-progress">🗑 清空学习记录</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- 零依赖按序加载，双击 index.html 在 file:// 协议下直接秒开 -->
+  <script src="data.js"></script>
+  <script src="audio.js"></script>
+  <script src="fx.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
